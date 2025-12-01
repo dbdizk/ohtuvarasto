@@ -22,27 +22,37 @@
 
 <div class="container">
     <h2>Add Products</h2>
+    {% set space_available = warehouse.varasto.paljonko_mahtuu() %}
+    {% if space_available > 0 %}
     <form method="POST" action="{{ url_for('add_products', warehouse_id=warehouse.id) }}" class="inline-form">
         <div class="form-group">
             <label for="add-amount">Amount to Add</label>
             <input type="number" id="add-amount" name="amount" required 
-                   min="0.01" step="any" max="{{ warehouse.varasto.paljonko_mahtuu() }}"
-                   placeholder="Enter amount (max: {{ warehouse.varasto.paljonko_mahtuu() }})">
+                   min="0.01" step="any" max="{{ space_available }}"
+                   placeholder="Enter amount (max: {{ space_available }})">
         </div>
         <button type="submit" class="btn btn-success">Add Products</button>
     </form>
+    {% else %}
+    <p>Warehouse is full. No space available to add products.</p>
+    {% endif %}
 </div>
 
 <div class="container">
     <h2>Remove Products</h2>
+    {% set stock = warehouse.varasto.saldo %}
+    {% if stock > 0 %}
     <form method="POST" action="{{ url_for('remove_products', warehouse_id=warehouse.id) }}" class="inline-form">
         <div class="form-group">
             <label for="remove-amount">Amount to Remove</label>
             <input type="number" id="remove-amount" name="amount" required 
-                   min="0.01" step="any" max="{{ warehouse.varasto.saldo }}"
-                   placeholder="Enter amount (max: {{ warehouse.varasto.saldo }})">
+                   min="0.01" step="any" max="{{ stock }}"
+                   placeholder="Enter amount (max: {{ stock }})">
         </div>
         <button type="submit" class="btn btn-danger">Remove Products</button>
     </form>
+    {% else %}
+    <p>Warehouse is empty. No products to remove.</p>
+    {% endif %}
 </div>
 {% endblock %}
