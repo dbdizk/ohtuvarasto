@@ -82,49 +82,82 @@ def _handle_edit(warehouse_id, warehouse_data):
     return redirect(url_for('view_warehouse', warehouse_id=warehouse_id))
 
 
-@app.route('/warehouse/<int:warehouse_id>/add', methods=['POST'])
-def add_products(warehouse_id):
+@app.route('/warehouse/<int:warehouse_id>/product/add', methods=['POST'])
+def add_product(warehouse_id):
     warehouse_data = service.get_by_id(warehouse_id)
     if not warehouse_data:
         flash('Warehouse not found', 'error')
         return redirect(url_for('index'))
-    return _handle_add(warehouse_id, warehouse_data)
+    return _handle_add_product(warehouse_id, warehouse_data)
 
 
-def _handle_add(warehouse_id, warehouse_data):
+def _handle_add_product(warehouse_id, warehouse_data):
+    product_name = request.form.get('product_name', '').strip()
     amount = _parse_float(request.form.get('amount', 0))
     url = redirect(url_for('view_warehouse', warehouse_id=warehouse_id))
     if amount is None:
         return _flash_and_return('Amount must be a number', 'error', url)
     space = warehouse_data['varasto'].paljonko_mahtuu()
-    error = service.validate_add(amount, space)
+    error = service.validate_add_product(product_name, amount, space)
     if error:
         return _flash_and_return(error, 'error', url)
-    service.add_products(warehouse_data, amount)
-    flash(f'Added {amount} products to warehouse', 'success')
+    service.add_product(warehouse_data, product_name, amount)
+    flash(f'Added {amount} of "{product_name}"', 'success')
     return url
 
 
-@app.route('/warehouse/<int:warehouse_id>/remove', methods=['POST'])
-def remove_products(warehouse_id):
-    warehouse_data = service.get_by_id(warehouse_id)
+@app.route('/warehouse/<int:wid>/product/<product_name>/edit',
+           methods=['GET', 'POST'])
+def edit_product(wid, product_name):
+    warehouse_data = service.get_by_id(wid)
     if not warehouse_data:
         flash('Warehouse not found', 'error')
         return redirect(url_for('index'))
-    return _handle_remove(warehouse_id, warehouse_data)
+    products = warehouse_data.get('products', {})
+    if product_name not in products:
+        flash('Product not found', 'error')
+        return redirect(url_for('view_warehouse', warehouse_id=wid))
+    if request.method == 'GET':
+        return render_template(
+            'edit_product.html',
+            warehouse=warehouse_data,
+            product_name=product_name,
+            amount=products[product_name]
+        )
+    return _handle_edit_product(wid, warehouse_data, product_name)
 
 
-def _handle_remove(warehouse_id, warehouse_data):
-    amount = _parse_float(request.form.get('amount', 0))
-    url = redirect(url_for('view_warehouse', warehouse_id=warehouse_id))
-    if amount is None:
+def _get_update_message(product_name, new_amount):
+    if new_amount == 0:
+        return f'Product "{product_name}" removed'
+    return f'Updated "{product_name}" to {new_amount}'
+
+
+def _handle_edit_product(wid, warehouse_data, product_name):
+    new_amount = _parse_float(request.form.get('amount', 0))
+    url = redirect(url_for('view_warehouse', warehouse_id=wid))
+    if new_amount is None:
         return _flash_and_return('Amount must be a number', 'error', url)
-    error = service.validate_remove(amount, warehouse_data['varasto'].saldo)
+    current = warehouse_data['products'].get(product_name, 0)
+    space = warehouse_data['varasto'].paljonko_mahtuu()
+    error = service.validate_update_product(new_amount, current, space)
     if error:
         return _flash_and_return(error, 'error', url)
-    service.remove_products(warehouse_data, amount)
-    flash(f'Removed {amount} products from warehouse', 'success')
+    service.update_product(warehouse_data, product_name, new_amount)
+    flash(_get_update_message(product_name, new_amount), 'success')
     return url
+
+
+@app.route('/warehouse/<int:wid>/product/<product_name>/remove',
+           methods=['POST'])
+def remove_product(wid, product_name):
+    warehouse_data = service.get_by_id(wid)
+    if not warehouse_data:
+        flash('Warehouse not found', 'error')
+        return redirect(url_for('index'))
+    service.remove_product(warehouse_data, product_name)
+    flash(f'Removed "{product_name}"', 'success')
+    return redirect(url_for('view_warehouse', warehouse_id=wid))
 
 
 if __name__ == '__main__':

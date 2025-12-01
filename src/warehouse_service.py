@@ -24,7 +24,8 @@ class WarehouseService:
         data = {
             'id': self._next_id,
             'name': name,
-            'varasto': warehouse
+            'varasto': warehouse,
+            'products': {}
         }
         self._warehouses[self._next_id] = data
         self._next_id += 1
@@ -43,22 +44,49 @@ class WarehouseService:
         warehouse_data['name'] = name
         warehouse_data['varasto'].tilavuus = capacity
 
-    def validate_add(self, amount, space_available):
+    def validate_add_product(self, product_name, amount, space):
+        if not product_name:
+            return 'Product name is required'
         if amount <= 0:
             return 'Amount must be a positive number'
-        if amount > space_available:
-            return f'Cannot add {amount}. Only {space_available} available'
+        if amount > space:
+            return f'Cannot add {amount}. Only {space} space available'
         return None
 
-    def validate_remove(self, amount, current_stock):
-        if amount <= 0:
-            return 'Amount must be a positive number'
-        if amount > current_stock:
-            return f'Cannot remove {amount}. Only {current_stock} in stock'
-        return None
-
-    def add_products(self, warehouse_data, amount):
+    def add_product(self, warehouse_data, product_name, amount):
         warehouse_data['varasto'].lisaa_varastoon(amount)
+        products = warehouse_data['products']
+        if product_name in products:
+            products[product_name] += amount
+        else:
+            products[product_name] = amount
 
-    def remove_products(self, warehouse_data, amount):
-        warehouse_data['varasto'].ota_varastosta(amount)
+    def validate_update_product(self, new_amount, current, space):
+        if new_amount < 0:
+            return 'Amount cannot be negative'
+        diff = new_amount - current
+        if diff > space:
+            return f'Cannot increase by {diff}. Only {space} available'
+        return None
+
+    def _apply_stock_change(self, warehouse_data, diff):
+        if diff > 0:
+            warehouse_data['varasto'].lisaa_varastoon(diff)
+        elif diff < 0:
+            warehouse_data['varasto'].ota_varastosta(-diff)
+
+    def update_product(self, warehouse_data, product_name, new_amount):
+        products = warehouse_data['products']
+        current = products.get(product_name, 0)
+        self._apply_stock_change(warehouse_data, new_amount - current)
+        if new_amount == 0:
+            del products[product_name]
+        else:
+            products[product_name] = new_amount
+
+    def remove_product(self, warehouse_data, product_name):
+        products = warehouse_data['products']
+        if product_name in products:
+            amount = products[product_name]
+            warehouse_data['varasto'].ota_varastosta(amount)
+            del products[product_name]
