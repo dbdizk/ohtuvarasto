@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}{{ warehouse.name }} - Warehouse Details{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>{{ warehouse.name }}</h1>
+    
+    <div class="warehouse-info" style="margin-bottom: 20px;">
+        <p><strong>Capacity:</strong> {{ warehouse.varasto.tilavuus }}</p>
+        <p><strong>Current Stock:</strong> {{ warehouse.varasto.saldo }}</p>
+        <p><strong>Available Space:</strong> {{ warehouse.varasto.paljonko_mahtuu() }}</p>
+    </div>
+    
+    <div class="progress-bar" style="margin-bottom: 20px;">
+        {% set fill_percent = (warehouse.varasto.saldo / warehouse.varasto.tilavuus * 100) if warehouse.varasto.tilavuus > 0 else 0 %}
+        <div class="progress-fill" style="width: {{ fill_percent }}%"></div>
+    </div>
+    
+    <a href="{{ url_for('edit_warehouse', warehouse_id=warehouse.id) }}" class="btn btn-secondary">Edit Warehouse</a>
+</div>
+
+<div class="container">
+    <h2>Products in Warehouse</h2>
+    {% set products = warehouse.get('products', {}) %}
+    {% if products %}
+        <table class="product-table">
+            <thead>
+                <tr>
+                    <th>Product Name</th>
+                    <th>Amount</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for name, amount in products.items() %}
+                <tr>
+                    <td>{{ name }}</td>
+                    <td>{{ amount }}</td>
+                    <td>
+                        <a href="{{ url_for('edit_product', wid=warehouse.id, product_name=name) }}" class="btn btn-secondary btn-sm">Edit</a>
+                        <form method="POST" action="{{ url_for('remove_product', wid=warehouse.id, product_name=name) }}" style="display: inline;">
+                            <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Remove {{ name }}?')">Remove</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>No products in this warehouse yet.</p>
+    {% endif %}
+</div>
+
+<div class="container">
+    <h2>Add Product</h2>
+    {% set space_available = warehouse.varasto.paljonko_mahtuu() %}
+    {% if space_available > 0 %}
+    <form method="POST" action="{{ url_for('add_product', warehouse_id=warehouse.id) }}">
+        <div class="form-group">
+            <label for="product-name">Product Name</label>
+            <input type="text" id="product-name" name="product_name" required 
+                   placeholder="Enter product name">
+        </div>
+        <div class="form-group">
+            <label for="add-amount">Amount</label>
+            <input type="number" id="add-amount" name="amount" required 
+                   min="0.01" step="any" max="{{ space_available }}"
+                   placeholder="Enter amount (max: {{ space_available }})">
+        </div>
+        <button type="submit" class="btn btn-success">Add Product</button>
+    </form>
+    {% else %}
+    <p>Warehouse is full. No space available to add products.</p>
+    {% endif %}
+</div>
+{% endblock %}

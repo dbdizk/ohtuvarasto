@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ warehouse.name }}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>Edit Warehouse</h1>
+    
+    <form method="POST">
+        <div class="form-group">
+            <label for="name">Warehouse Name</label>
+            <input type="text" id="name" name="name" required 
+                   value="{{ warehouse.name }}" placeholder="Enter warehouse name">
+        </div>
+        
+        <div class="form-group">
+            <label for="capacity">Capacity</label>
+            <input type="number" id="capacity" name="capacity" required 
+                   min="{{ warehouse.varasto.saldo }}" step="any" 
+                   value="{{ warehouse.varasto.tilavuus }}"
+                   placeholder="Capacity (min: {{ warehouse.varasto.saldo }})">
+            <small style="color: #666;">
+                Minimum capacity is {{ warehouse.varasto.saldo }} (current stock level)
+            </small>
+        </div>
+        
+        <button type="submit" class="btn btn-success">Save Changes</button>
+        <a href="{{ url_for('view_warehouse', warehouse_id=warehouse.id) }}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}
